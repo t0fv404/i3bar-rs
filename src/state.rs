@@ -89,7 +89,7 @@ impl State {
             viewporter: conn.bind_singleton(1).unwrap(),
             fractional_scale_manager: conn.bind_singleton(1).ok(),
 
-            seats: Seats::bind(conn),
+            seats: Seats::new(conn),
             pointers: Vec::new(),
 
             pending_outputs: Vec::new(),

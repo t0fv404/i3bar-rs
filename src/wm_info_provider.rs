@@ -12,15 +12,10 @@ use crate::state::State;
 mod dummy;
 pub use dummy::*;
 
-#[cfg(feature = "river")]
-mod river;
-#[cfg(feature = "river")]
-pub use river::*;
-
-#[cfg(feature = "hyprland")]
-mod hyprland;
-#[cfg(feature = "hyprland")]
-pub use hyprland::*;
+#[cfg(feature = "river-classic")]
+mod river_classic;
+#[cfg(feature = "river-classic")]
+pub use river_classic::*;
 
 #[cfg(feature = "niri")]
 mod niri;
@@ -55,14 +50,9 @@ pub trait WmInfoProvider: Any {
 }
 
 pub fn bind(conn: &mut Connection<State>, config: &WmConfig) -> Box<dyn WmInfoProvider> {
-    #[cfg(feature = "river")]
-    if let Some(river) = RiverInfoProvider::bind(conn, config) {
-        return Box::new(river);
-    }
-
-    #[cfg(feature = "hyprland")]
-    if let Some(hyprland) = HyprlandInfoProvider::new() {
-        return Box::new(hyprland);
+    #[cfg(feature = "river-classic")]
+    if let Some(river_classic) = RiverClassicInfoProvider::bind(conn, config) {
+        return Box::new(river_classic);
     }
 
     #[cfg(feature = "niri")]

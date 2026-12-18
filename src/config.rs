@@ -100,7 +100,7 @@ impl Default for Config {
             start_hidden: false,
 
             wm: WmConfig {
-                river: RiverConfig { max_tag: 9 },
+                river_classic: RiverClassicConfig { max_tag: 9 },
             },
 
             output: HashMap::new(),
@@ -149,7 +149,7 @@ fn config_dir() -> Option<PathBuf> {
 
 fn config_path() -> Option<PathBuf> {
     let mut path = config_dir()?;
-    path.push("i3bar-river");
+    path.push("i3bar-rs");
     path.push("config.toml");
     path.exists().then_some(path)
 }
@@ -192,11 +192,12 @@ impl From<Layer> for zwlr_layer_shell_v1::Layer {
 
 #[derive(Debug, Deserialize)]
 pub struct WmConfig {
-    pub river: RiverConfig,
+    #[serde(rename = "river-classic", alias = "river")]
+    pub river_classic: RiverClassicConfig,
 }
 
 #[derive(Debug, Deserialize)]
-pub struct RiverConfig {
+pub struct RiverClassicConfig {
     pub max_tag: u8,
 }
 

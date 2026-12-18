@@ -5,7 +5,7 @@ use wayrs_client::proxy::Proxy;
 
 use super::*;
 
-pub struct RiverInfoProvider {
+pub struct RiverClassicInfoProvider {
     status_manager: ZriverStatusManagerV1,
     control: ZriverControlV1,
     output_statuses: Vec<OutputStatus>,
@@ -22,11 +22,11 @@ struct OutputStatus {
     layout_name: Option<String>,
 }
 
-impl RiverInfoProvider {
+impl RiverClassicInfoProvider {
     pub fn bind(conn: &mut Connection<State>, config: &WmConfig) -> Option<Self> {
         let control = conn.bind_singleton(1).ok()?;
         let status_manager: ZriverStatusManagerV1 = conn.bind_singleton(..=4).ok()?;
-        let wl_seat = conn.bind_singleton(..=5).ok()?; // river supports just one seat
+        let wl_seat = conn.bind_singleton(..=5).ok()?; // river-classic supports just one seat
         status_manager.get_river_seat_status_with_cb(conn, wl_seat, seat_status_cb);
         if wl_seat.version() >= 5 {
             wl_seat.release(conn);
@@ -35,7 +35,7 @@ impl RiverInfoProvider {
             status_manager,
             control,
             output_statuses: Vec::new(),
-            max_tag: config.river.max_tag,
+            max_tag: config.river_classic.max_tag,
             mode: None,
         })
     }
@@ -50,7 +50,7 @@ impl RiverInfoProvider {
     }
 }
 
-impl WmInfoProvider for RiverInfoProvider {
+impl WmInfoProvider for RiverClassicInfoProvider {
     fn new_ouput(&mut self, conn: &mut Connection<State>, output: &Output) {
         let status =
             self.status_manager
@@ -147,8 +147,8 @@ impl WmInfoProvider for RiverInfoProvider {
 }
 
 fn output_status_cb(ctx: EventCtx<State, ZriverOutputStatusV1>) {
-    let river = ctx.state.shared_state.get_river().unwrap();
-    let status = river
+    let river_classic = ctx.state.shared_state.get_river_classic().unwrap();
+    let status = river_classic
         .output_statuses
         .iter_mut()
         .find(|s| s.status == ctx.proxy)
@@ -185,9 +185,9 @@ fn output_status_cb(ctx: EventCtx<State, ZriverOutputStatusV1>) {
 
 fn seat_status_cb(ctx: EventCtx<State, ZriverSeatStatusV1>) {
     if let zriver_seat_status_v1::Event::Mode(mode) = ctx.event {
-        let river = ctx.state.shared_state.get_river().unwrap();
+        let river_classic = ctx.state.shared_state.get_river_classic().unwrap();
         let mode = mode.to_string_lossy().into_owned();
-        river.mode = (mode != "normal").then_some(mode);
+        river_classic.mode = (mode != "normal").then_some(mode);
         ctx.state.mode_name_updated(ctx.conn, None);
     }
 }
@@ -195,6 +195,6 @@ fn seat_status_cb(ctx: EventCtx<State, ZriverSeatStatusV1>) {
 fn river_command_cb(ctx: EventCtx<State, ZriverCommandCallbackV1>) {
     if let zriver_command_callback_v1::Event::Failure(msg) = ctx.event {
         ctx.state
-            .set_error(ctx.conn, "river", msg.to_string_lossy())
+            .set_error(ctx.conn, "river-classic", msg.to_string_lossy())
     }
 }

@@ -1,44 +1,87 @@
-# i3bar-river
+# i3bar-rs
 
-This is a port of `i3bar` for wlroots-based window managers. Tags/workspaces are implemented for [river](https://codeberg.org/river/river), [hyprland](https://github.com/hyprwm/Hyprland) and [niri](https://github.com/YaLTeR/niri).
+[English](README.md) | [简体中文](README.zh_CN.md)
 
-## i3bar compatibility
+`i3bar-rs` is a lightweight `i3bar`-compatible status bar for wlroots-based Wayland compositors. It provides native tag/workspace support for [river-classic](https://codeberg.org/river/river-classic) and [niri](https://github.com/YaLTeR/niri).
 
-I've tested [`i3status-rs`](https://github.com/greshake/i3status-rust), [`bumblebee-status`](https://github.com/tobi-wan-kenobi/bumblebee-status) and [`py3status`](https://github.com/ultrabug/py3status) and everything seems usable.
+## Supported compositors
 
-A list of things that are missing (for now):
+- [river-classic](https://codeberg.org/river/river-classic) (feature `river-classic`, enabled by default)
+- [niri](https://github.com/YaLTeR/niri) (feature `niri`, enabled by default)
+- Other wlroots-based compositors can use the bar as a generic `i3bar`-compatible status bar; without a compositor-specific feature, only status command output is displayed.
+
+## Missing
+
+Things that are missing (for now):
+
 - `border[_top|_right|_bottom|_left]`
-- Click events lack some info (IDK if anyone actually relies on `x`, `y`, `width`, etc.)
-- Tray icons
+- Click events lack some info (such as `x`, `y`, `width`, etc.)
 
 ## Features
 
-- `river` support (obviously)
+- Native tags/workspaces and layout/mode display for `river-classic` and `niri`
 - `short_text` switching is "progressive" (see https://github.com/i3/i3/issues/4113)
 - Support for rounded corners
-- Show/hide with `pkill -SIGUSR1 i3bar-river`
+- StatusNotifierItem tray icons with a configurable context menu command
+- Show/hide the bar with `pkill -SIGUSR1 i3bar-rs`
+- Per-output configuration overrides
+- Color blending and touchpad scrolling options
 
-## Installation
+## Requirements
 
-[![Packaging status](https://repology.org/badge/vertical-allrepos/i3bar-river.svg)](https://repology.org/project/i3bar-river/versions)
+- Rust toolchain (stable)
+- Pango development files: `libpango1.0-dev` on Debian/Ubuntu, `pango-devel` on Fedora, `pango` on Arch Linux
+- A Wayland compositor supporting `wlr-layer-shell`
 
-### From Source
+## Build and install
 
-External dependencies: `libpango1.0-dev`.
+Clone the repository and build from source:
 
+```sh
+git clone https://github.com/t0fv404/i3bar-rs.git
+cd i3bar-rs
+cargo build --release
 ```
-cargo install --locked i3bar-river
+
+The binary is produced at `target/release/i3bar-rs`. To install it into Cargo's binary directory:
+
+```sh
+cargo install --path . --locked
+```
+
+By default, support for `river-classic` and `niri` is compiled in. To build with only the compositor(s) you need:
+
+```sh
+# river-classic only
+cargo build --release --no-default-features --features river-classic
+
+# niri only
+cargo build --release --no-default-features --features niri
+```
+
+## Usage
+
+Add the bar to your compositor startup:
+
+- river-classic: add `riverctl spawn i3bar-rs` to your river init script
+- niri: add `spawn-at-startup "i3bar-rs"` to your `config.kdl`
+- Other compositors: run `i3bar-rs` from your compositor's startup script
+
+Toggle the bar visibility:
+
+```sh
+pkill -SIGUSR1 i3bar-rs
+```
+
+Use a custom configuration file:
+
+```sh
+i3bar-rs --config /path/to/config.toml
 ```
 
 ## Configuration
 
-Add this to the end of your river init script:
-
-```
-riverctl spawn i3bar-river
-```
-
-The configuration file should be stored in `$XDG_CONFIG_HOME/i3bar-river/config.toml` or `~/.config/i3bar-river/config.toml`.
+The configuration file is read from `$XDG_CONFIG_HOME/i3bar-rs/config.toml` or `~/.config/i3bar-rs/config.toml`. A different file can be specified with `--config`.
 
 The default configuration (every parameter is optional):
 
@@ -46,6 +89,11 @@ The default configuration (every parameter is optional):
 # The status generator command.
 # Optional: with no status generator the bar will display only tags and layout name.
 # command = "your command here"
+
+# Tray context menu command.
+# Optional: defaults to "dmenu". The string is split on whitespace into
+# program and arguments (no shell is involved).
+# menu_command = "rofi -dmenu"
 
 # Colors
 background = "#282828ff"
@@ -86,8 +134,10 @@ show_mode = true
 start_hidden = false # whether the bar is initially in the 'hidden' state
 
 # WM-specific options
-[wm.river]
-max_tag = 9 # Show only the first nine tags
+# Only effective when the corresponding WM feature is enabled at build time
+# (see "Build and install" above).
+[wm.river-classic]
+max_tag = 9 # Show only the first nine tags (requires the "river-classic" feature)
 
 # Per output overrides
 # [output.your-output-name]
@@ -99,90 +149,19 @@ max_tag = 9 # Show only the first nine tags
 # enable = false
 ```
 
+The old `[wm.river]` table is accepted as an alias for `[wm.river-classic]`.
+
 ## How progressive short mode and rounded corners work
 
-Some status bar generators (such as `i3status-rs`) use more than one "json block" per logical block
-to implement, for example, buttons.
+Some status bar generators use more than one "json block" per logical block to implement, for example, buttons.
 
-_Short text management and corner rounding are performed on per-logical-block basis._
+_Short text management and corner rounding are performed on a per-logical-block basis._
 
-`i3bar-river` defines a logical block as a continuous series of "json blocks" with the same `name`.
-Also, only the last "json block" is allowed to have a non zero (or absent) `separator_block_width`,
+`i3bar-rs` defines a logical block as a continuous series of "json blocks" with the same `name`.
+Also, only the last "json block" is allowed to have a non-zero (or absent) `separator_block_width`;
 all the other "json blocks" should explicitly set it to zero. If you think this definition is not
-the best one, feel free to open a new github issue.
+the best one, feel free to open a new GitHub issue.
 
 ## `blocks_overlap` option
 
-Sometimes `pango` lives a gap between "powerline separators" and the blocks (see https://github.com/greshake/i3status-rust/issues/246#issuecomment-1086753440). In this case, you can set `blocks_overlap` option to number of pixels you want your blocks to overlap. Usually, `1` is a good choice.
-
-## Showcase (with i3status-rs)
-
-### Native separators
-
-![Native separators demo](../assets/native_demo.png?raw=true)
-
-`i3bar-river`
-
-```toml
-font = "JetBrainsMono Nerd Font 10"
-height = 20
-command = "i3status-rs"
-```
-
-`i3status-rs`
-
-```toml
-[theme]
-theme = "native"
-[theme.overrides]
-idle_fg = "#ebdbb2"
-info_fg = "#458588"
-good_fg = "#8ec07c"
-warning_fg = "#fabd2f"
-critical_fg = "#fb4934"
-```
-
-### Powerline separators
-
-![Powerline separators demo](../assets/powerline_demo.png?raw=true)
-
-`i3bar-river`
-
-```toml
-font = "JetBrainsMono Nerd Font 10"
-height = 20
-command = "i3status-rs"
-```
-
-`i3status-rs`
-
-```toml
-[theme]
-theme = "slick"
-```
-
-### Rounded corners
-
-![Rounded corners demo](../assets/rounded_corners_demo.png?raw=true)
-
-`i3bar-river`
-
-```toml
-font = "JetBrainsMono Nerd Font 10"
-height = 20
-separator_width = 0
-tags_r = 6
-blocks_r = 6
-command = "i3status-rs"
-```
-
-`i3status-rs`
-
-```toml
-[theme]
-theme = "slick"
-[theme.overrides]
-separator = "native"
-alternating_tint_bg = "none"
-alternating_tint_fg = "none"
-```
+Sometimes `pango` leaves a gap between powerline separators and the blocks. In this case, you can set the `blocks_overlap` option to the number of pixels you want your blocks to overlap. Usually, `1` is a good choice.

@@ -32,13 +32,8 @@ impl SharedState {
         <dyn Any>::downcast_mut(self.wm_info_provider.as_mut())
     }
 
-    #[cfg(feature = "river")]
-    pub fn get_river(&mut self) -> Option<&mut wm_info_provider::RiverInfoProvider> {
-        self.downcast_provider()
-    }
-
-    #[cfg(feature = "hyprland")]
-    pub fn get_hyprland(&mut self) -> Option<&mut wm_info_provider::HyprlandInfoProvider> {
+    #[cfg(feature = "river-classic")]
+    pub fn get_river_classic(&mut self) -> Option<&mut wm_info_provider::RiverClassicInfoProvider> {
         self.downcast_provider()
     }
 

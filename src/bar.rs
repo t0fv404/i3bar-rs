@@ -60,7 +60,7 @@ impl Bar {
             surface,
             Some(output.wl),
             state.shared_state.config.layer.into(),
-            c"i3bar-river".into(),
+            c"i3bar-rs".into(),
             layer_surface_cb,
         );
 
