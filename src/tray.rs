@@ -1,6 +1,7 @@
 //! Tray integration using rustsni.
 
 use std::fs::File;
+use std::sync::OnceLock;
 
 use pangocairo::cairo;
 
@@ -367,31 +368,95 @@ fn resolve_icon_name(name: &str, item: &TrayItem, max_h: u32) -> Option<(Vec<u8>
     if name.is_empty() {
         return None;
     }
+    // Request an oversized source for sharp downscale.
+    let request_size = (max_h * 2).clamp(32, 256);
     if name.starts_with('/') {
-        return load_image_path(name);
+        return load_image_path(name, request_size);
     }
     // Check icon_theme_path directly (app-bundled icons)
     for search_path in item.icon_search_paths() {
-        let candidate = format!("{search_path}/{name}.png");
-        if let Some(result) = load_image_path(&candidate) {
-            return Some(result);
+        for ext in ["png", "svg"] {
+            let candidate = format!("{search_path}/{name}.{ext}");
+            if let Some(result) = load_image_path(&candidate, request_size) {
+                return Some(result);
+            }
         }
     }
-    // Fall back to system icon theme — request oversized source for sharp downscale
-    let request_size = (max_h * 2).clamp(32, 256) as u16;
-    let path = freedesktop_icons::lookup(name)
-        .with_size(request_size)
-        .with_cache()
-        .find()?;
-    load_image_path(path.to_str()?)
+    // Fall back to system icon theme. `freedesktop-icons` defaults to hicolor,
+    // which does not contain symbolic icons from themes such as Adwaita, so
+    // query the currently configured GTK icon theme first.
+    let lookup = |theme: &str| {
+        freedesktop_icons::lookup(name)
+            .with_theme(theme)
+            .with_size(request_size as u16)
+            .with_cache()
+            .find()
+    };
+    let path = current_icon_theme()
+        .as_deref()
+        .and_then(lookup)
+        .or_else(|| lookup("hicolor"))?;
+    load_image_path(path.to_str()?, request_size)
 }
 
-/// Load an image file at its native size, return as Cairo ARgb32 buffer.
-fn load_image_path(path: &str) -> Option<(Vec<u8>, u32, u32)> {
-    let mut file = File::open(path).ok()?;
-    let mut surf = cairo::ImageSurface::create_from_png(&mut file).ok()?;
+/// Return the user's configured GTK icon theme, if it can be determined.
+fn current_icon_theme() -> Option<String> {
+    static THEME: OnceLock<Option<String>> = OnceLock::new();
+    THEME
+        .get_or_init(|| {
+            // gsettings is the most reliable source for the configured icon theme.
+            if let Some(theme) = freedesktop_icons::default_theme_gtk() {
+                return Some(theme);
+            }
+            // Fall back to gtk-3.0/settings.ini.
+            let config_home = std::env::var_os("XDG_CONFIG_HOME")
+                .map(std::path::PathBuf::from)
+                .or_else(|| {
+                    std::env::var_os("HOME")
+                        .map(|home| std::path::PathBuf::from(home).join(".config"))
+                })?;
+            let contents =
+                std::fs::read_to_string(config_home.join("gtk-3.0/settings.ini")).ok()?;
+            contents.lines().find_map(|line| {
+                line.trim()
+                    .strip_prefix("gtk-icon-theme-name=")
+                    .map(|value| value.trim().trim_matches('"').to_owned())
+            })
+        })
+        .clone()
+}
+
+/// Load an image file, return as a native-endian Cairo ARgb32 buffer.
+/// PNG files are decoded directly; SVG files are rasterized with rsvg-convert.
+fn load_image_path(path: &str, target_size: u32) -> Option<(Vec<u8>, u32, u32)> {
+    let mut surf = if path.to_ascii_lowercase().ends_with(".svg") {
+        let png = rasterize_svg(path, target_size)?;
+        let mut cursor = std::io::Cursor::new(png);
+        cairo::ImageSurface::create_from_png(&mut cursor).ok()?
+    } else {
+        let mut file = File::open(path).ok()?;
+        cairo::ImageSurface::create_from_png(&mut file).ok()?
+    };
     let w = surf.width() as u32;
     let h = surf.height() as u32;
     let data = surf.data().ok()?.to_vec();
     Some((data, w, h))
+}
+
+/// Rasterize an SVG file to PNG bytes using `rsvg-convert` (librsvg).
+fn rasterize_svg(path: &str, target_size: u32) -> Option<Vec<u8>> {
+    let output = std::process::Command::new("rsvg-convert")
+        .arg("--format=png")
+        .arg("--height")
+        .arg(target_size.max(1).to_string())
+        .arg("--")
+        .arg(path)
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .output()
+        .ok()?;
+    if !output.status.success() || output.stdout.is_empty() {
+        return None;
+    }
+    Some(output.stdout)
 }

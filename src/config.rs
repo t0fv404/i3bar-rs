@@ -39,8 +39,10 @@ pub struct Config {
     pub tags_margin: f64,
     pub blocks_r: f64,
     pub blocks_overlap: f64,
-    // tray menu
+    pub blocks_margin_right: f64,
+    // tray
     pub menu_command: Option<String>,
+    pub tray_gap: f64,
     // misc
     pub position: Position,
     pub layer: Layer,
@@ -88,6 +90,8 @@ impl Default for Config {
             tags_margin: 0.0,
             blocks_r: 0.0,
             blocks_overlap: 0.0,
+            blocks_margin_right: 4.0,
+            tray_gap: 8.0,
 
             position: Position::Top,
             layer: Layer::Top,

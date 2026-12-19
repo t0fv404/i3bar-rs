@@ -95,6 +95,9 @@ The default configuration (every parameter is optional):
 # program and arguments (no shell is involved).
 # menu_command = "rofi -dmenu"
 
+# Gap in pixels between the tray icons and the status blocks to their right.
+tray_gap = 8.0
+
 # Colors
 background = "#282828ff"
 color = "#ffffffff"
@@ -121,6 +124,7 @@ tags_padding = 25.0
 tags_margin = 0.0
 blocks_r = 0.0
 blocks_overlap = 0.0
+blocks_margin_right = 4.0 # gap between the rightmost block and the bar edge
 
 # Misc
 position = "top" # either "top" or "bottom"

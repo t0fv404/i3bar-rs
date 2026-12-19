@@ -96,6 +96,9 @@ i3bar-rs --config /path/to/config.toml
 # 可选：默认为 "dmenu"。字符串按空白拆分为程序和参数（不经过 shell）。
 # menu_command = "rofi -dmenu"
 
+# 托盘图标与其右侧状态块之间的间距（像素）。
+tray_gap = 8.0
+
 # 颜色
 background = "#282828ff"
 color = "#ffffffff"
@@ -122,6 +125,7 @@ tags_padding = 25.0
 tags_margin = 0.0
 blocks_r = 0.0
 blocks_overlap = 0.0
+blocks_margin_right = 4.0 # 最右侧状态块与状态栏右边缘的间距
 
 # 其他
 position = "top" # 可选 "top" 或 "bottom"

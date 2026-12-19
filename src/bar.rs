@@ -328,7 +328,6 @@ impl Bar {
             }
         }
 
-        // Display tray icons
         let tray_width = if ss.tray_cache.is_empty() {
             0.0
         } else {
@@ -336,13 +335,29 @@ impl Bar {
             let n = ss.tray_cache.len() as f64;
             n * slot + (n - 1.0) * 4.0
         };
-        let blocks_end = width_f - tray_width;
+
+        // Lay out blocks first, leaving room for the tray to their left.
+        let tray_gap = if tray_width > 0.0 {
+            ss.config.tray_gap
+        } else {
+            0.0
+        };
+        let blocks_right = width_f - ss.config.blocks_margin_right;
+        let blocks_available_right = blocks_right - tray_width - tray_gap;
+        let (blocks_layout, blocks_width) = layout_blocks(
+            ss.blocks_cache.get_computed(),
+            offset_left,
+            blocks_available_right,
+        );
+
+        // Display tray icons to the left of the blocks.
         if tray_width > 0.0 {
+            let tray_x = blocks_right - blocks_width - tray_gap - tray_width;
             tray::render(
                 &cairo_ctx,
                 ss,
                 &mut self.tray_btns,
-                blocks_end,
+                tray_x,
                 height_f,
                 scale_f,
             );
@@ -352,10 +367,11 @@ impl Bar {
         render_blocks(
             &cairo_ctx,
             &ss.config,
-            ss.blocks_cache.get_computed(),
+            &blocks_layout,
+            blocks_width,
             &mut self.blocks_btns,
             offset_left,
-            blocks_end,
+            blocks_right,
             height_f,
         );
 
@@ -421,27 +437,22 @@ impl Bar {
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn render_blocks(
-    context: &cairo::Context,
-    config: &Config,
-    blocks: &[ComputedBlock],
-    buttons: &mut ButtonManager<(Option<String>, Option<String>)>,
+struct LogicalBlock<'a> {
+    blocks: Vec<&'a ComputedBlock>,
+    delta: f64,
+    switched_to_short: bool,
+    separator: bool,
+    separator_block_width: u8,
+}
+
+/// Lay out the status blocks and return the layout along with its total width.
+/// `available_right` is the right edge available to the blocks; if they are
+/// wider than that, blocks are progressively switched to their short text.
+fn layout_blocks<'a>(
+    blocks: &'a [ComputedBlock],
     offset_left: f64,
-    full_width: f64,
-    full_height: f64,
-) {
-    context.rectangle(offset_left, 0.0, full_width - offset_left, full_height);
-    context.clip();
-
-    struct LogialBlock<'a> {
-        blocks: Vec<&'a ComputedBlock>,
-        delta: f64,
-        switched_to_short: bool,
-        separator: bool,
-        separator_block_width: u8,
-    }
-
+    available_right: f64,
+) -> (Vec<LogicalBlock<'a>>, f64) {
     let mut blocks_computed = Vec::new();
     let mut blocks_width = 0.0;
     let mut s_start = 0;
@@ -455,7 +466,7 @@ fn render_blocks(
             s_end += 1;
         }
 
-        let mut series = LogialBlock {
+        let mut series = LogicalBlock {
             blocks: Vec::with_capacity(s_end - s_start),
             delta: 0.0,
             switched_to_short: false,
@@ -478,7 +489,7 @@ fn render_blocks(
     }
 
     // Progressively switch to short mode
-    if offset_left + blocks_width > full_width {
+    if offset_left + blocks_width > available_right {
         let mut deltas: Vec<_> = blocks_computed
             .iter()
             .map(|b| b.delta)
@@ -490,7 +501,7 @@ fn render_blocks(
         for (to_switch, delta) in deltas {
             blocks_computed[to_switch].switched_to_short = true;
             blocks_width -= delta;
-            if offset_left + blocks_width <= full_width {
+            if offset_left + blocks_width <= available_right {
                 break;
             }
         }
@@ -514,11 +525,28 @@ fn render_blocks(
         last.separator_block_width = 0;
     }
 
+    (blocks_computed, blocks_width)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn render_blocks(
+    context: &cairo::Context,
+    config: &Config,
+    blocks_computed: &[LogicalBlock],
+    mut blocks_width: f64,
+    buttons: &mut ButtonManager<(Option<String>, Option<String>)>,
+    offset_left: f64,
+    full_width: f64,
+    full_height: f64,
+) {
+    context.rectangle(offset_left, 0.0, full_width - offset_left, full_height);
+    context.clip();
+
     // Render blocks
     buttons.clear();
     for series in blocks_computed {
         let s_len = series.blocks.len();
-        for (i, computed) in series.blocks.into_iter().enumerate() {
+        for (i, computed) in series.blocks.iter().enumerate() {
             let block = &computed.block;
             let to_render = if series.switched_to_short {
                 computed.short.as_ref().unwrap_or(&computed.full)
