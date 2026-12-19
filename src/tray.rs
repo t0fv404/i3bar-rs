@@ -392,10 +392,20 @@ fn resolve_icon_name(name: &str, item: &TrayItem, max_h: u32) -> Option<(Vec<u8>
             .with_cache()
             .find()
     };
-    let path = current_icon_theme()
-        .as_deref()
-        .and_then(lookup)
-        .or_else(|| lookup("hicolor"))?;
+    // Try the configured theme first, then the standard fallback themes.
+    // `current_icon_theme` may name a theme that is not actually installed
+    // (e.g. `breeze-dark` with only Breeze cursors installed), and symbolic
+    // icons usually live in Adwaita rather than hicolor.
+    let mut themes: Vec<String> = Vec::new();
+    if let Some(theme) = current_icon_theme() {
+        themes.push(theme);
+    }
+    for fallback in ["Adwaita", "hicolor"] {
+        if !themes.iter().any(|theme| theme == fallback) {
+            themes.push(fallback.to_owned());
+        }
+    }
+    let path = themes.iter().find_map(|theme| lookup(theme))?;
     load_image_path(path.to_str()?, request_size)
 }
 

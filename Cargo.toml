@@ -22,7 +22,7 @@ wayrs-utils = { version = "0.17", features = ["cursor", "shm_alloc", "seats"] }
 clap = { version = "4.6", default-features = false, features = ["derive", "std", "help", "usage"] }
 cairo-rs = { version = "0.22", default-features = false, features = ["png"] }
 libc = "0.2"
-rustsni = "0.2.2"
+rustsni = { path = "vendor/rustsni" }
 freedesktop-icons = "0.4.0"
 
 [features]
